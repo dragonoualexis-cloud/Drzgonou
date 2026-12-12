@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRAGONOU OSINT ENGINE</title>
+<style>
+:root{--bg:#070708;--pn:#0e0e10;--bd:#2a0d10;--red:#ff1e2d;--red2:#a30f1a;--tx:#e8e8ea;--mut:#8a8a92;--ok:#3ddc84;--wn:#ffb020}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 "JetBrains Mono","Fira Code",Consolas,monospace;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);background-image:radial-gradient(ellipse at top,#2a060b 0,transparent 55%)}
+.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,30,45,.03) 0 1px,transparent 1px 3px);z-index:5}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:14px 20px;border-bottom:1px solid var(--red2)}
+.logo{font-size:20px;letter-spacing:.12em;font-weight:700}.logo b{color:var(--red)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red2);margin-right:8px}
+.dot.on{background:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,30,45,0);opacity:.5}}
+.sub{color:var(--mut);font-size:12px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px 20px;max-width:1500px;margin:auto}
+.search,.stats,.wide{grid-column:1/-1}
+.wide{grid-column:span 1}
+.panel{background:var(--pn);border:1px solid var(--bd);border-top:2px solid var(--red);min-width:0}
+.ph{padding:8px 12px;color:var(--red);font-size:12px;letter-spacing:.1em;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;gap:8px}
+.ph small{color:var(--mut);letter-spacing:0;font-size:11px}
+form{display:flex;flex-wrap:wrap;gap:10px;padding:12px}
+input{flex:1 1 150px;background:#000;border:1px solid #3a3a40;color:#fff;padding:12px;font:inherit}
+input:focus{outline:2px solid var(--red);border-color:var(--red)}
+.btn{background:transparent;border:1px solid #555;color:var(--tx);padding:12px 20px;font:inherit;font-weight:700;cursor:pointer;letter-spacing:.08em}
+.btn.red{background:var(--red);border-color:var(--red);color:#000}
+.btn:hover:not(:disabled){box-shadow:0 0 14px rgba(255,30,45,.6)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.link{background:none;border:0;color:var(--mut);font:inherit;font-size:11px;cursor:pointer;text-decoration:underline}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.stats div{background:var(--pn);border:1px solid var(--bd);padding:10px 12px;color:var(--mut);font-size:11px}
+.stats i{display:block;font-style:normal;font-size:26px;color:#fff;font-weight:700}
+.term{height:340px;overflow:auto;padding:10px 12px;font-size:12px;background:#000}
+.term div{white-space:pre-wrap;word-break:break-all;animation:in .25s}
+@keyframes in{from{opacity:0;transform:translateX(-6px)}}
+.t{color:var(--mut)}.ok{color:var(--ok)}.er{color:var(--red)}.wn{color:var(--wn)}
+.code div{margin-bottom:8px;border-left:2px solid var(--red2);padding-left:8px;color:#ddd}
+.code i{font-style:normal}.k{color:#ff5566}.s{color:#ffd0d0}.n{color:var(--wn)}.f{color:#fff;font-weight:700}.c{color:#666}
+.results{max-height:560px;overflow:auto;padding:10px}
+.empty{color:var(--mut);margin:8px}
+.card{border:1px solid #2b2b30;border-left:3px solid var(--red);padding:10px 12px;margin-bottom:10px;animation:in .4s}
+.card h4{margin:0 0 4px;font-size:14px}
+.card p{margin:4px 0;color:#c8c8cc;font-size:12.5px}
+.meta{font-size:11px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 14px}
+.tag{padding:1px 7px;border:1px solid;font-size:11px}
+.tag.ok{border-color:var(--ok)}.tag.wn{border-color:var(--wn)}.tag.er{border-color:var(--red)}
+.card a{color:var(--red)}
+.hist{padding:8px;max-height:560px;overflow:auto}
+.hist button{display:block;width:100%;text-align:left;background:#000;border:1px solid #2b2b30;color:var(--tx);padding:8px;margin-bottom:6px;font:inherit;font-size:12px;cursor:pointer}
+.hist button:hover{border-color:var(--red)}.hist small{color:var(--mut);display:block}
+footer{padding:16px 20px;color:var(--mut);font-size:11px;text-align:center;border-top:1px solid var(--bd)}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:12px}.wide{grid-column:1}.stats{grid-template-columns:repeat(2,1fr)}.term{height:260px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+select{background:#000;color:#fff;border:1px solid #3a3a40;padding:12px;font:inherit}select:focus{outline:2px solid var(--red)}details{margin-top:8px;font-size:12px}summary{cursor:pointer;color:var(--red)}details div{padding:2px 0}
+.fiche{margin:0;padding:12px;white-space:pre-wrap;color:#ddd;font:inherit;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="scan"></div>
+<header>
+  <div class="logo"><span class="dot" id="led"></span> DRAGONOU <b>OSINT ENGINE</b></div>
+  <div class="sub" id="status">IDLE · sources publiques uniquement</div>
+</header>
+<main>
+  <section class="panel search">
+    <div class="ph">// INVESTIGATION</div>
+    <form id="form" autocomplete="off">
+      <select id="mode" aria-label="Type de recherche"><option value="person">Personne (prénom + nom)</option><option value="user">Pseudo</option><option value="domain">Domaine</option></select>
+      <input id="first" placeholder="Prénom" required maxlength="40">
+      <input id="last" placeholder="Nom" required maxlength="40">
+      <input id="country" placeholder="Pays (facultatif)" maxlength="40">
+      <input id="uname" placeholder="Pseudo (ex : jdupont)" maxlength="40" hidden>
+      <input id="dom" placeholder="Domaine (ex : exemple.fr)" maxlength="80" hidden>
+      <button id="go" class="btn red">START INVESTIGATION</button>
+      <button id="stop" type="button" class="btn" disabled>STOP</button>
+    </form>
+  </section>
+
+  <section class="stats">
+    <div><i id="s-src">0</i>Sources consultées</div>
+    <div><i id="s-res">0</i>Résultats</div>
+    <div><i id="s-req">0</i>Requêtes</div>
+    <div><i id="s-time">0.0s</i>Durée</div>
+    <div><i id="s-err">0</i>Erreurs</div>
+  </section>
+
+  <section class="panel"><div class="ph">// LIVE TERMINAL</div><div id="term" class="term"></div></section>
+  <section class="panel"><div class="ph">// CODE LIVE</div><div id="code" class="term code"></div></section>
+
+  <section class="panel search" id="fichebox" hidden><div class="ph">// FICHE DE SYNTHÈSE <button id="copyf" class="link">copier</button></div><pre id="fiche" class="fiche"></pre></section>
+  <section class="panel wide"><div class="ph">// RÉSULTATS <small>Une correspondance de nom n'est jamais une identification.</small></div>
+    <div id="results" class="results"><p class="empty">Lancez une investigation : les résultats apparaîtront ici au fil des requêtes.</p></div>
+  </section>
+  <section class="panel"><div class="ph">// HISTORIQUE <button id="clear" class="link">effacer</button></div>
+    <div id="history" class="hist"></div>
+  </section>
+</main>
+<footer>Données publiques uniquement : Wikidata · Wikipedia · OpenStreetMap · Open Library · Crossref · OpenAlex · HAL · PubMed · Internet Archive · Google Books · MusicBrainz · GitHub · data.gouv.fr (registre des entreprises). Aucune donnée privée, aucun contournement.</footer>
+<script>
+/* DRAGONOU OSINT ENGINE — sources publiques uniquement */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const enc = encodeURIComponent;
+const S = { ctrl:null, stats:{}, results:[], t0:0, timer:null };
+
+function sleep(ms){ return new Promise((res,rej)=>{ const t=setTimeout(res,ms);
+  S.ctrl.signal.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Aborted','AbortError'))}); }); }
+
+function term(msg, cls='t'){ const d=document.createElement('div'); const t=new Date().toLocaleTimeString('fr-FR');
+  d.innerHTML=`<span class="t">[${t}]</span> <span class="${cls}">${esc(msg)}</span>`; const b=$('#term'); b.append(d); b.scrollTop=b.scrollHeight; }
+
+function hl(c){ return esc(c).replace(/(\/\/.*$)|(&quot;.*?&quot;|`[^`]*`)|\b(const|let|await|async|new|return|try|catch)\b|\b(\d+)\b|\b(fetch|JSON|AbortController|signal|res|data)\b/gm,
+  (m,c1,s,k,n)=>`<i class="${c1?'c':s?'s':k?'k':n?'n':'f'}">${m}</i>`); }
+function code(js){ const d=document.createElement('div'); d.innerHTML=hl(js); const b=$('#code'); b.append(d); b.scrollTop=b.scrollHeight; }
+
+function paint(){ const s=S.stats; $('#s-src').textContent=s.src; $('#s-res').textContent=s.res; $('#s-req').textContent=s.req; $('#s-err').textContent=s.err;
+  $('#s-time').textContent=((performance.now()-S.t0)/1000).toFixed(1)+'s'; }
+
+/* Requête tracée : chaque fetch est journalisé tel qu'il est réellement exécuté */
+async function api(src, url, hdr, soft){
+  const n = ++S.stats.req; paint();
+  code(`// REQ #${n} → ${src}\nconst res = await fetch("${url}", { signal${hdr?", headers: "+JSON.stringify(hdr):""} });`);
+  term(`REQUEST #${n} SENT → ${new URL(url).host}`);
+  const t = performance.now();
+  try {
+    term('WAITING FOR RESPONSE…');
+    const r = await fetch(url, { signal:S.ctrl.signal, headers:hdr });
+    term(`RESPONSE RECEIVED: HTTP ${r.status} (${Math.round(performance.now()-t)} ms)`, (r.ok||(soft&&r.status===404))?'ok':'er');
+    if(soft&&[400,404,410].includes(r.status)) return null;
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const data = await r.json();
+    code(`const data = await res.json(); // ${JSON.stringify(data).length} octets`);
+    return data;
+  } catch(e){
+    if(e.name==='AbortError') throw e;
+    S.stats.err++; term(`ERROR [${src}] ${e.message}`,'er'); code(`// ERROR ${src}: ${e.message}`); paint(); throw e;
+  }
+}
+
+function addResult(r){
+  S.results.push(r); S.stats.res++; paint();
+  const box=$('#results'); box.querySelector('.empty')?.remove();
+  const el=document.createElement('div'); el.className='card';
+  const cls={ok:'ok',wn:'wn',er:'er'}[r.level];
+  el.innerHTML=`<h4>${esc(r.title)}</h4><p>${esc(r.desc||'—')}</p>
+   <div class="meta"><span>Source : ${esc(r.source)}</span><span>Type : ${esc(r.type)}</span>
+   <a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">source originale</a></div>
+   <div class="meta" style="margin-top:6px"><span class="tag ${cls}" data-st>${esc(r.status)}</span><span>${esc(r.note||'')}</span></div>`;
+  r.el=el; box.append(el);
+}
+
+const mkq = (f,l,c) => ({ first:f, last:l, country:c, full:`${f} ${l}` });
+const exact = (label,q) => norm(label)===norm(q.full);
+const strip = h => h.replace(/<[^>]+>/g,'').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+
+const SOURCES = [
+ { id:'wikidata', name:'Wikidata SPARQL', async run(q){
+    const sparql=`SELECT ?p ?pLabel ?pDescription (GROUP_CONCAT(DISTINCT ?cl;separator=", ") AS ?countries) (GROUP_CONCAT(DISTINCT ?ol;separator=", ") AS ?occ) (GROUP_CONCAT(DISTINCT ?bl;separator=", ") AS ?birth) WHERE {
+ SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch"; wikibase:endpoint "www.wikidata.org"; mwapi:search "${q.full.replace(/["\\]/g,'')}"; mwapi:language "fr"; ?p wikibase:apiOutputItem mwapi:item. }
+ ?p wdt:P31 wd:Q5.
+ OPTIONAL{?p wdt:P27 ?c. ?c rdfs:label ?cl FILTER(lang(?cl)="fr")}
+ OPTIONAL{?p wdt:P106 ?o. ?o rdfs:label ?ol FILTER(lang(?ol)="fr")}
+ OPTIONAL{?p wdt:P19 ?b. ?b rdfs:label ?bl FILTER(lang(?bl)="fr")}
+ SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
+} GROUP BY ?p ?pLabel ?pDescription LIMIT 15`;
+    const d=await api(this.name,`https://query.wikidata.org/sparql?format=json&query=${enc(sparql)}`);
+    const rows=d.results.bindings; term(`ANALYZING PUBLIC RECORDS… ${rows.length} entité(s) humaine(s)`);
+    for(const b of rows){
+      const label=b.pLabel.value, ctry=b.countries?.value||'', inC=!q.country||norm(ctry).includes(norm(q.country));
+      addResult({ source:this.name, type:'Personne (base de connaissances)', title:label, ctry, birth:b.birth?.value,
+        desc:[b.pDescription?.value, b.occ?.value && 'Activité : '+b.occ.value, ctry && 'Nationalité : '+ctry].filter(Boolean).join(' — '),
+        url:b.p.value.replace('http:','https:'), status:'NON VÉRIFIÉ', level:'wn',
+        note: !inC ? 'Pays différent : homonyme probable' : exact(label,q)?'Nom identique — homonymes possibles':'Nom partiel', key:norm(label), kind:'wd' });
+      await sleep(150);
+    }}},
+ ...['fr','en','es','de','it','pt','nl','ru'].map(l=>({ id:'wp'+l, name:`Wikipedia (${l})`, async run(q){
+    const d=await api(this.name,`https://${l}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${enc('"'+q.full+'"')}&srlimit=5&format=json&origin=*`);
+    for(const h of d.query.search){
+      addResult({ source:this.name, type:'Article encyclopédique', title:h.title, desc:strip(h.snippet),
+        url:`https://${l}.wikipedia.org/?curid=${h.pageid}`, status:'NON VÉRIFIÉ', level:'wn',
+        note:'Le nom apparaît dans le texte ; cela ne prouve pas qu\'il s\'agit de la même personne', key:norm(h.title), kind:'wp' });
+      await sleep(150);
+    }}})),
+ { id:'osm', name:'OpenStreetMap Nominatim', async run(q){
+    if(q.country){
+      const c=await api(this.name,`https://nominatim.openstreetmap.org/search?q=${enc(q.country)}&format=jsonv2&limit=1&featuretype=country&accept-language=fr`);
+      if(c[0]){ term(`COUNTRY VERIFIED: ${c[0].display_name}`,'ok'); q.countryName=c[0].display_name; } else term('COUNTRY NOT FOUND IN OSM','wn');
+      await sleep(1100);
+    }
+    const d=await api(this.name,`https://nominatim.openstreetmap.org/search?q=${enc(q.full)}&format=jsonv2&limit=5&accept-language=fr`);
+    for(const p of d) addResult({ source:this.name, type:'Lieu / toponyme homonyme', title:p.name||p.display_name.split(',')[0], desc:p.display_name,
+      url:`https://www.openstreetmap.org/${p.osm_type}/${p.osm_id}`, status:'HOMONYME POSSIBLE', level:'er', note:'Lieu portant un nom similaire, pas une personne' });
+ }},
+ { id:'openlibrary', name:'Open Library', async run(q){
+    const d=await api(this.name,`https://openlibrary.org/search/authors.json?q=${enc(q.full)}&limit=5`);
+    for(const a of d.docs) addResult({ source:this.name, type:'Auteur (catalogue de livres)', title:a.name,
+      desc:[a.top_work&&'Œuvre : '+a.top_work, a.work_count&&a.work_count+' œuvre(s)', a.birth_date&&'Né(e) : '+a.birth_date].filter(Boolean).join(' — '),
+      url:`https://openlibrary.org/authors/${a.key}`, status:'NON VÉRIFIÉ', level:'wn', note:exact(a.name,q)?'Nom identique':'Nom proche' });
+ }},
+ { id:'crossref', name:'Crossref', async run(q){
+    const d=await api(this.name,`https://api.crossref.org/works?query.author=${enc(q.full)}&rows=5&select=DOI,title,author,issued,container-title`);
+    for(const w of d.message.items){
+      const au=(w.author||[]).find(a=>norm(a.family||'')===norm(q.last)&&norm(a.given||'').startsWith(norm(q.first).slice(0,1)));
+      if(!au) continue;
+      addResult({ source:this.name, type:'Publication scientifique', title:(w.title||['Sans titre'])[0],
+        desc:`Auteur : ${au.given} ${au.family}${w['container-title']?.[0]?' — '+w['container-title'][0]:''}${w.issued?.['date-parts']?.[0]?.[0]?' ('+w.issued['date-parts'][0][0]+')':''}`,
+        url:'https://doi.org/'+w.DOI, status:'NON VÉRIFIÉ', level:'wn', note:'Homonymes fréquents parmi les auteurs' });
+    }}},
+];
+
+/* ===== Sources supplémentaires (APIs publiques, sans clé) ===== */
+const extra=(name,url,rows,map)=>({ name, async run(q){ const d=await api(name,url(q));
+  for(const x of (rows(d,q)||[])){ const r=map(x,q); if(r) addResult({source:name,status:'NON VÉRIFIÉ',level:'wn',...r}); } } });
+SOURCES.push(
+ extra('OpenAlex', q=>`https://api.openalex.org/authors?search=${enc(q.full)}&per-page=5`, d=>d.results,
+  a=>({type:'Chercheur (publications académiques)',title:a.display_name,url:a.id,
+   desc:`${a.works_count} publication(s), ${a.cited_by_count} citation(s)`+(a.last_known_institutions?.[0]?' — '+a.last_known_institutions[0].display_name:''),
+   note:'Profil d\'auteur généré automatiquement : fusion d\'homonymes possible'})),
+ { name:'Recherche d\'entreprises (data.gouv.fr)', async run(q){
+    if(q.country && !/^(fr|france)/.test(norm(q.country))){ term('SKIPPED: registre français, pays saisi différent','wn'); return; }
+    const d=await api(this.name,`https://recherche-entreprises.api.gouv.fr/search?q=${enc(q.full)}&per_page=10`);
+    for(const e of d.results||[]){
+      const dir=(e.dirigeants||[]).find(x=>norm(x.nom||'')===norm(q.last)&&norm(x.prenoms||'').includes(norm(q.first)));
+      if(!dir) continue;
+      addResult({source:this.name,type:'Dirigeant d\'entreprise (registre officiel)',title:e.nom_complet,
+        desc:`${dir.prenoms} ${dir.nom} — ${dir.qualite||'dirigeant'} — SIREN ${e.siren}`,
+        url:`https://annuaire-entreprises.data.gouv.fr/entreprise/${e.siren}`,status:'NON VÉRIFIÉ',level:'wn',note:'Donnée publique du registre ; homonymes possibles'});
+    }}},
+ extra('HAL (archives ouvertes)', q=>`https://api.archives-ouvertes.fr/search/?q=authFullName_t:%22${enc(q.full)}%22&wt=json&rows=5&fl=title_s,uri_s,authFullName_s,producedDate_s`, d=>d.response?.docs,
+  x=>({type:'Publication en archive ouverte',title:(x.title_s||['Sans titre'])[0],url:x.uri_s,
+   desc:`Auteurs : ${(x.authFullName_s||[]).slice(0,4).join(', ')}${x.producedDate_s?' ('+x.producedDate_s.slice(0,4)+')':''}`,note:'Homonymes possibles'})),
+ { name:'PubMed (NCBI)', async run(q){
+    const s=await api(this.name,`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=5&term=${enc(q.last+' '+q.first[0]+'[Author]')}`);
+    const ids=s.esearchresult?.idlist||[]; if(!ids.length) return;
+    const m=await api(this.name,`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(',')}`);
+    for(const id of ids){ const x=m.result?.[id]; if(!x) continue;
+      addResult({source:this.name,type:'Publication biomédicale',title:x.title,
+        desc:`${x.source||''} (${(x.pubdate||'').slice(0,4)}) — ${(x.authors||[]).slice(0,3).map(a=>a.name).join(', ')}`,
+        url:`https://pubmed.ncbi.nlm.nih.gov/${id}/`,status:'NON VÉRIFIÉ',level:'wn',note:'Recherche nom + initiale : homonymes très fréquents'}); }}},
+ extra('Internet Archive', q=>`https://archive.org/advancedsearch.php?q=creator%3A%22${enc(q.full)}%22&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=mediatype&fl%5B%5D=year&rows=5&output=json`, d=>d.response?.docs,
+  x=>({type:'Document archivé ('+(x.mediatype||'?')+')',title:Array.isArray(x.title)?x.title[0]:(x.title||x.identifier),
+   desc:x.year?'Année : '+x.year:'',url:'https://archive.org/details/'+x.identifier,note:'Créateur déclaré identique au nom recherché ; non vérifié'})),
+ extra('Google Books', q=>`https://www.googleapis.com/books/v1/volumes?q=inauthor:%22${enc(q.full)}%22&maxResults=5`, d=>d.items,
+  v=>({type:'Livre',title:v.volumeInfo.title,desc:`${(v.volumeInfo.authors||[]).join(', ')} (${(v.volumeInfo.publishedDate||'').slice(0,4)})`,url:v.volumeInfo.infoLink,note:'Homonymes possibles'})),
+ extra('MusicBrainz', q=>`https://musicbrainz.org/ws/2/artist/?query=artist:%22${enc(q.full)}%22&fmt=json&limit=5`, d=>(d.artists||[]).filter(a=>a.score>=80),
+  a=>({type:'Artiste (base musicale ouverte)',title:a.name,desc:[a.type,a.country,a.disambiguation].filter(Boolean).join(' — '),url:'https://musicbrainz.org/artist/'+a.id,note:'Homonymes possibles'})),
+ extra('GitHub (profils publics)', q=>`https://api.github.com/search/users?q=${enc(q.full+' in:fullname')}&per_page=5`, d=>d.items,
+  u=>({type:'Profil développeur public',title:u.login,desc:'Profil dont le nom public contient la recherche',url:u.html_url,note:'Aucune garantie d\'identité'}))
+);
+
+/* ===== Sources supplémentaires (vague 2) ===== */
+const has=(s,t)=>norm(s||'').includes(norm(t));
+const mw=(label,host,type,ns='')=>extra(label,q=>`https://${host}/w/api.php?action=query&list=search&srsearch=${enc('"'+q.full+'"')}&srlimit=4&format=json&origin=*${ns}`,d=>d.query?.search,
+  h=>({type,title:h.title,desc:strip(h.snippet),url:`https://${host}/?curid=${h.pageid}`,note:'Le nom apparaît dans le texte ; pas une preuve d\'identité'}));
+const gated=(label,ok,url,rows,map)=>{ const e=extra(label,url,rows,map), run=e.run;
+  e.run=async function(q){ if(!ok(q)){ term(`SKIPPED: ${label} (pays saisi non concerné)`,'wn'); return; } return run.call(this,q); }; return e; };
+const frOnly=q=>!q.country||/^(fr|france)/.test(norm(q.country));
+const usOnly=q=>!q.country||/^(us|usa|united|etats|america)/.test(norm(q.country));
+const note='Homonymes possibles';
+SOURCES.push(
+ mw('Wikimedia Commons','commons.wikimedia.org','Fichier ou catégorie multimédia','&srnamespace=6%7C14'),
+ mw('Wikiquote (fr)','fr.wikiquote.org','Page de citations'), mw('Wikiquote (en)','en.wikiquote.org','Page de citations'),
+ mw('Wikisource (fr)','fr.wikisource.org','Texte source'), mw('Wikisource (en)','en.wikisource.org','Texte source'),
+ extra('DBpedia Lookup',q=>`https://lookup.dbpedia.org/api/search?query=${enc(q.full)}&format=JSON&maxResults=5`,d=>d.docs,
+  x=>({type:'Entité DBpedia',title:strip((x.label||[''])[0]),desc:strip((x.comment||[''])[0]).slice(0,240),url:(x.resource||[''])[0],note})),
+ extra('Library of Congress',q=>`https://www.loc.gov/search/?q=${enc('"'+q.full+'"')}&fo=json&c=5`,d=>d.results,
+  x=>({type:'Fonds de bibliothèque nationale (US)',title:x.title,desc:[].concat(x.description||[]).join(' ').slice(0,240),url:x.url,note})),
+ { name:'Met Museum (collection ouverte)', async run(q){
+    const s=await api(this.name,`https://collectionapi.metmuseum.org/public/collection/v1/search?artistOrCulture=true&q=${enc(q.full)}`);
+    for(const id of (s.objectIDs||[]).slice(0,3)){
+      const o=await api(this.name,`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`);
+      if(!has(o.artistDisplayName,q.last)) continue;
+      addResult({source:this.name,type:'Œuvre de musée',title:o.title,desc:`${o.artistDisplayName} — ${o.objectDate||''}`,url:o.objectURL,status:'NON VÉRIFIÉ',level:'wn',note}); }}},
+ extra('Art Institute of Chicago',q=>`https://api.artic.edu/api/v1/artworks/search?q=${enc(q.full)}&fields=id,title,artist_title,date_display&limit=5`,d=>d.data,
+  x=>has(x.artist_title,S.q.last)&&({type:'Œuvre de musée',title:x.title,desc:`${x.artist_title} — ${x.date_display||''}`,url:'https://www.artic.edu/artworks/'+x.id,note})),
+ extra('Cleveland Museum of Art',q=>`https://openaccess-api.clevelandart.org/api/artworks/?artists=${enc(q.full)}&limit=5`,d=>d.data,
+  x=>({type:'Œuvre de musée',title:x.title,desc:(x.creators?.[0]?.description)||'',url:x.url,note})),
+ extra('DOAJ (revues en accès libre)',q=>`https://doaj.org/api/search/articles/${enc('bibjson.author.name:"'+q.full+'"')}?pageSize=5`,d=>d.results,
+  x=>({type:'Article de revue en accès libre',title:x.bibjson.title,desc:`${x.bibjson.journal?.title||''} (${x.bibjson.year||''})`,url:x.bibjson.link?.[0]?.url||'https://doaj.org/article/'+x.id,note})),
+ extra('Semantic Scholar',q=>`https://api.semanticscholar.org/graph/v1/author/search?query=${enc(q.full)}&limit=5&fields=name,affiliations,paperCount,citationCount,url`,d=>d.data,
+  a=>({type:'Chercheur (publications)',title:a.name,desc:`${a.paperCount} publication(s), ${a.citationCount} citation(s)${a.affiliations?.length?' — '+a.affiliations.join(', '):''}`,url:a.url,note})),
+ extra('DataCite',q=>`https://api.datacite.org/works?query=${enc('creators.name:"'+q.last+', '+q.first+'"')}&page%5Bsize%5D=5`,d=>d.data,
+  x=>({type:'Jeu de données / document scientifique',title:x.attributes.titles?.[0]?.title||x.id,desc:'Publié en '+(x.attributes.publicationYear||'?'),url:'https://doi.org/'+x.attributes.doi,note})),
+ { name:'ORCID (registre public)', async run(q){
+    const d=await api(this.name,`https://pub.orcid.org/v3.0/expanded-search/?q=${enc(`given-names:"${q.first}" AND family-name:"${q.last}"`)}&rows=5`,{Accept:'application/json'});
+    for(const x of d['expanded-result']||[]) addResult({source:this.name,type:'Identifiant de chercheur public',title:`${x['given-names']||''} ${x['family-names']||''}`,
+      desc:(x['institution-name']||[]).join(', ')||'Aucune institution publique',url:'https://orcid.org/'+x['orcid-id'],status:'NON VÉRIFIÉ',level:'wn',note}); }},
+ extra('Europe PMC',q=>`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${enc('AUTH:"'+q.last+' '+q.first[0]+'"')}&format=json&pageSize=5`,d=>d.resultList?.result,
+  x=>({type:'Publication biomédicale',title:x.title,desc:`${x.authorString||''} (${x.pubYear||''})`,url:`https://europepmc.org/article/${x.source}/${x.id}`,note:'Nom + initiale : homonymes très fréquents'})),
+ extra('INSPIRE-HEP (physique)',q=>`https://inspirehep.net/api/authors?q=${enc('name '+q.full)}&size=5&fields=name,control_number,positions`,d=>d.hits?.hits,
+  x=>({type:'Chercheur en physique',title:x.metadata.name.value,desc:x.metadata.positions?.[0]?.institution||'',url:'https://inspirehep.net/authors/'+x.metadata.control_number,note})),
+ extra('Zenodo',q=>`https://zenodo.org/api/records?q=${enc('creators.name:"'+q.last+', '+q.first+'"')}&size=5`,d=>d.hits?.hits,
+  x=>({type:'Dépôt scientifique ouvert',title:x.metadata.title,desc:'Publié le '+(x.metadata.publication_date||'?'),url:x.links.self_html,note})),
+ extra('VIAF (fichiers d\'autorité)',q=>`https://viaf.org/viaf/AutoSuggest?query=${enc(q.full)}`,d=>(d.result||[]).slice(0,5),
+  x=>({type:'Notice d\'autorité de bibliothèques',title:x.term,desc:x.nametype||'',url:'https://viaf.org/viaf/'+x.viafid,note})),
+ extra('Project Gutenberg (Gutendex)',q=>`https://gutendex.com/books?search=${enc(q.full)}`,d=>(d.results||[]).slice(0,4),
+  x=>{ const a=(x.authors||[]).find(a=>has(a.name,S.q.last)); return a&&({type:'Livre du domaine public',title:x.title,desc:`${a.name} (${a.birth_year||'?'}–${a.death_year||'?'})`,url:'https://www.gutenberg.org/ebooks/'+x.id,note}); }),
+ extra('iTunes Search (artistes)',q=>`https://itunes.apple.com/search?term=${enc(q.full)}&entity=musicArtist&limit=5`,d=>d.results,
+  a=>exact(a.artistName,S.q)&&({type:'Artiste musical',title:a.artistName,desc:a.primaryGenreName||'',url:a.artistLinkUrl,note})),
+ extra('Stack Exchange',q=>`https://api.stackexchange.com/2.3/users?inname=${enc(q.full)}&site=stackoverflow&pagesize=5`,d=>d.items,
+  u=>has(u.display_name,S.q.last)&&({type:'Profil public de communauté technique',title:u.display_name,desc:`Réputation : ${u.reputation}`,url:u.link,note:'Aucune garantie d\'identité'})),
+ extra('GitLab (profils publics)',q=>`https://gitlab.com/api/v4/users?search=${enc(q.full)}&per_page=5`,d=>Array.isArray(d)?d:[],
+  u=>has(u.name,S.q.last)&&({type:'Profil développeur public',title:u.name,desc:'@'+u.username,url:u.web_url,note:'Aucune garantie d\'identité'})),
+ extra('Hacker News (Algolia)',q=>`https://hn.algolia.com/api/v1/search?query=${enc('"'+q.full+'"')}&tags=story&hitsPerPage=4`,d=>d.hits,
+  h=>({type:'Mention dans une discussion publique',title:h.title,desc:'Publié le '+(h.created_at||'').slice(0,10),url:'https://news.ycombinator.com/item?id='+h.objectID,note:'Le nom apparaît dans la page ; pas une preuve d\'identité'})),
+ extra('Bluesky (profils publics)',q=>`https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors?q=${enc(q.full)}&limit=5`,d=>d.actors,
+  a=>has(a.displayName,S.q.last)&&({type:'Profil de réseau social public',title:a.displayName||a.handle,desc:(a.description||'').slice(0,200),url:'https://bsky.app/profile/'+a.handle,note:'Aucune garantie d\'identité'})),
+ gated('Federal Register (États-Unis)',usOnly,q=>`https://www.federalregister.gov/api/v1/documents.json?per_page=4&conditions%5Bterm%5D=${enc('"'+q.full+'"')}`,d=>d.results,
+  x=>({type:'Document officiel du gouvernement US',title:x.title,desc:`${x.type||''} — ${x.publication_date||''}`,url:x.html_url,note:'Mention du nom ; pas une identification'})),
+ gated('Jeux de données ouverts (data.gouv.fr)',frOnly,q=>`https://www.data.gouv.fr/api/1/datasets/?q=${enc('"'+q.full+'"')}&page_size=4`,d=>d.data,
+  x=>({type:'Jeu de données ouvert mentionnant le nom',title:x.title,desc:strip(x.description||'').slice(0,200),url:x.page,note:'Mention du nom ; pas une identification'}))
+);
+$('footer').textContent=`Données publiques uniquement · ${SOURCES.length} sources ouvertes : `+SOURCES.map(s=>s.name).join(' · ')+'. Aucune donnée privée, aucun contournement.';
+
+/* ===== Mode PSEUDO : vérification de comptes publics via leurs API ouvertes ===== */
+const usr=(name,url,ok,info,prof)=>({name,mode:'user',async run(q){ const u=q.user; const d=await api(name,url(u),undefined,true);
+  if(d&&ok(d,u)) addResult({source:name,type:'Compte public (pseudo identique)',title:`${u} — ${name}`,desc:info?info(d,u):'',url:prof(u,d),status:'NON VÉRIFIÉ',level:'wn',note:'Même pseudo ≠ même personne'});
+  else term(`NOT FOUND: ${name}`,'t'); }});
+const wikis=['fr.wikipedia.org','en.wikipedia.org','de.wikipedia.org','es.wikipedia.org','it.wikipedia.org','pt.wikipedia.org','nl.wikipedia.org','ru.wikipedia.org','commons.wikimedia.org','www.wikidata.org','meta.wikimedia.org','fr.wikisource.org','en.wikisource.org','fr.wiktionary.org','en.wiktionary.org','en.wikiquote.org','fr.wikibooks.org','en.wikibooks.org','en.wikinews.org','www.mediawiki.org'];
+const masto=['mastodon.social','mastodon.online','mstdn.social','fosstodon.org','infosec.exchange','hachyderm.io','mas.to','techhub.social','mamot.fr','piaille.fr','framapiaf.org','ruby.social','chaos.social','mathstodon.xyz','floss.social'];
+const lemmy=['lemmy.world','lemmy.ml','sh.itjust.works','lemm.ee','programming.dev','beehaw.org','feddit.de','lemmy.ca'];
+const ptube=['framatube.org','tilvids.com','video.blender.org','diode.zone','peertube.social'];
+const disc=['meta.discourse.org','discuss.python.org','users.rust-lang.org','forum.freecodecamp.org','community.cloudflare.com','discuss.huggingface.co','forum.obsidian.md','discourse.mozilla.org','discuss.kotlinlang.org','discuss.hashicorp.com','community.home-assistant.io','forums.docker.com','discuss.elastic.co','community.letsencrypt.org','discourse.ubuntu.com','discourse.nixos.org','discourse.julialang.org','discourse.llvm.org'];
+const gl=['framagit.org','salsa.debian.org','gitlab.gnome.org','invent.kde.org','gitlab.freedesktop.org','gitlab.archlinux.org'];
+SOURCES.push(
+ ...wikis.map(h=>usr('Compte Wikimedia — '+h,u=>`https://${h}/w/api.php?action=query&list=users&ususers=${enc(u)}&usprop=registration%7Ceditcount&format=json&origin=*`,
+   d=>{const x=d.query?.users?.[0]; return x&&x.userid!==undefined&&!x.missing&&!x.invalid;},d=>d.query.users[0].editcount+' modification(s)',u=>`https://${h}/wiki/User:${enc(u)}`)),
+ ...masto.map(h=>usr('Mastodon — '+h,u=>`https://${h}/api/v1/accounts/lookup?acct=${enc(u)}`,d=>d.id,d=>`${d.followers_count} abonné(s), ${d.statuses_count} message(s)`,(u,d)=>d.url)),
+ ...lemmy.map(h=>usr('Lemmy — '+h,u=>`https://${h}/api/v3/user?username=${enc(u)}`,d=>d.person_view,d=>`${d.person_view.counts.post_count} publication(s)`,(u,d)=>d.person_view.person.actor_id)),
+ ...ptube.map(h=>usr('PeerTube — '+h,u=>`https://${h}/api/v1/accounts/${enc(u)}`,d=>d.name,d=>d.displayName||'',(u,d)=>d.url||`https://${h}/a/${enc(u)}`)),
+ ...disc.map(h=>usr('Forum Discourse — '+h,u=>`https://${h}/u/${enc(u)}.json`,d=>d.user,d=>d.user.name||'',u=>`https://${h}/u/${enc(u)}`)),
+ ...gl.map(h=>usr('GitLab — '+h,u=>`https://${h}/api/v4/users?username=${enc(u)}`,d=>Array.isArray(d)&&d.length,d=>d[0].name||'',(u,d)=>d[0].web_url)),
+ usr('GitHub',u=>`https://api.github.com/users/${enc(u)}`,d=>d.login,d=>`${d.public_repos} dépôt(s), ${d.followers} abonné(s)`,(u,d)=>d.html_url),
+ usr('GitLab.com',u=>`https://gitlab.com/api/v4/users?username=${enc(u)}`,d=>Array.isArray(d)&&d.length,d=>d[0].name||'',(u,d)=>d[0].web_url),
+ usr('Codeberg',u=>`https://codeberg.org/api/v1/users/${enc(u)}`,d=>d.login,d=>`${d.followers_count||0} abonné(s)`,(u,d)=>d.html_url),
+ usr('Gitea.com',u=>`https://gitea.com/api/v1/users/${enc(u)}`,d=>d.login,null,(u,d)=>d.html_url),
+ usr('Bitbucket',u=>`https://api.bitbucket.org/2.0/workspaces/${enc(u)}`,d=>d.slug,null,(u,d)=>d.links?.html?.href||`https://bitbucket.org/${enc(u)}/`),
+ usr('Hugging Face',u=>`https://huggingface.co/api/users/${enc(u)}/overview`,d=>d.name,d=>d.fullname||'',u=>`https://huggingface.co/${enc(u)}`),
+ usr('Docker Hub',u=>`https://hub.docker.com/v2/users/${enc(u)}/`,d=>d.username,null,u=>`https://hub.docker.com/u/${enc(u)}`),
+ usr('Hex.pm',u=>`https://hex.pm/api/users/${enc(u)}`,d=>d.username,null,u=>`https://hex.pm/users/${enc(u)}`),
+ usr('RubyGems',u=>`https://rubygems.org/api/v1/profiles/${enc(u)}.json`,d=>d.id,null,u=>`https://rubygems.org/profiles/${enc(u)}`),
+ usr('Packagist',u=>`https://packagist.org/packages/list.json?vendor=${enc(u)}`,d=>d.packageNames?.length,d=>d.packageNames.length+' paquet(s)',u=>`https://packagist.org/packages/${enc(u)}/`),
+ usr('NuGet',u=>`https://azuresearch-usnc.nuget.org/query?q=owner:${enc(u)}&take=1`,d=>d.totalHits>0,d=>d.totalHits+' paquet(s)',u=>`https://www.nuget.org/profiles/${enc(u)}`),
+ usr('DEV Community',u=>`https://dev.to/api/users/by_username?url=${enc(u)}`,d=>d.username,d=>d.name||'',u=>`https://dev.to/${enc(u)}`),
+ usr('Codewars',u=>`https://www.codewars.com/api/v1/users/${enc(u)}`,d=>d.username,d=>'Rang : '+(d.ranks?.overall?.name||'?'),u=>`https://www.codewars.com/users/${enc(u)}`),
+ usr('Codeforces',u=>`https://codeforces.com/api/user.info?handles=${enc(u)}`,d=>d.status==='OK',d=>'Rang : '+(d.result[0].rank||'?'),u=>`https://codeforces.com/profile/${enc(u)}`),
+ usr('Scratch',u=>`https://api.scratch.mit.edu/users/${enc(u)}`,d=>d.username,null,u=>`https://scratch.mit.edu/users/${enc(u)}/`),
+ usr('Keybase',u=>`https://keybase.io/_/api/1.0/user/lookup.json?usernames=${enc(u)}`,d=>d.them&&d.them[0],null,u=>`https://keybase.io/${enc(u)}`),
+ usr('Gravatar',u=>`https://en.gravatar.com/${enc(u)}.json`,d=>d.entry?.[0],d=>d.entry[0].displayName||'',(u,d)=>d.entry[0].profileUrl),
+ usr('Bluesky',u=>`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${enc(u)}.bsky.social`,d=>d.handle,d=>`${d.followersCount||0} abonné(s)`,(u,d)=>`https://bsky.app/profile/${d.handle}`),
+ usr('Reddit',u=>`https://www.reddit.com/user/${enc(u)}/about.json`,d=>d.data?.name,d=>'Karma : '+d.data.total_karma,u=>`https://www.reddit.com/user/${enc(u)}`),
+ usr('Hacker News',u=>`https://hacker-news.firebaseio.com/v0/user/${enc(u)}.json`,d=>d.id,d=>'Karma : '+d.karma,u=>`https://news.ycombinator.com/user?id=${enc(u)}`),
+ usr('Lichess',u=>`https://lichess.org/api/user/${enc(u)}`,d=>d.id,d=>(d.count?.all||0)+' partie(s)',u=>`https://lichess.org/@/${enc(u)}`),
+ usr('Chess.com',u=>`https://api.chess.com/pub/player/${enc(u.toLowerCase())}`,d=>d.username,null,(u,d)=>d.url),
+ usr('Speedrun.com',u=>`https://www.speedrun.com/api/v1/users/${enc(u)}`,d=>d.data,null,(u,d)=>d.data.weblink),
+ usr('MyAnimeList (Jikan)',u=>`https://api.jikan.moe/v4/users/${enc(u)}`,d=>d.data,null,(u,d)=>d.data.url),
+ usr('Kitsu',u=>`https://kitsu.io/api/edge/users?filter%5Bname%5D=${enc(u)}`,d=>d.data?.length,null,u=>`https://kitsu.io/users/${enc(u)}`),
+ usr('Duolingo',u=>`https://www.duolingo.com/2017-06-30/users?username=${enc(u)}`,d=>d.users?.length,d=>d.users[0].totalXp+' XP',u=>`https://www.duolingo.com/profile/${enc(u)}`),
+ { name:'WhatsMyName (liste ouverte de sites)', mode:'user', async run(q){
+    const d=await api(this.name,'https://raw.githubusercontent.com/WebBreacher/WhatsMyName/main/wmn-data.json');
+    const sites=(d.sites||[]).filter(s=>/^https?:\/\//.test(s.uri_pretty||s.uri_check||'')&&!/nsfw|xx/i.test(s.cat||'')).sort((a,b)=>a.name.localeCompare(b.name));
+    addResult({source:this.name,type:`${sites.length} sites candidats (liens non testés)`,title:`Profils possibles pour « ${q.user} »`,
+      desc:'Liste ouverte du projet WhatsMyName. Ces liens ne sont PAS vérifiés : ouvrez-les vous-même pour voir si un profil public existe.',
+      url:'https://github.com/WebBreacher/WhatsMyName',status:'NON TESTÉ',level:'wn',note:'Données du projet WhatsMyName, utilisées avec attribution'});
+    const det=document.createElement('details'); det.innerHTML=`<summary>Afficher les ${sites.length} liens</summary>`+sites.map(s=>
+      `<div><a href="${esc((s.uri_pretty||s.uri_check).split('{account}').join(enc(q.user)))}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> <small>${esc(s.cat||'')}</small></div>`).join('');
+    S.results[S.results.length-1].el.append(det); }}
+);
+
+/* ===== Mode DOMAINE : informations techniques publiques ===== */
+const dom=(name,run)=>({name,mode:'domain',run});
+const tech=(source,type,title,desc,url,note)=>addResult({source,type,title,desc,url,status:'DONNÉE TECHNIQUE PUBLIQUE',level:'ok',note});
+SOURCES.push(
+ dom('RDAP (enregistrement du domaine)',async function(q){
+   const d=await api(this.name,`https://rdap.org/domain/${enc(q.domain)}`,undefined,true); if(!d){ term('Domaine introuvable','wn'); return; }
+   tech(this.name,'Enregistrement de domaine',d.ldhName||q.domain,(d.events||[]).map(e=>`${e.eventAction} : ${(e.eventDate||'').slice(0,10)}`).join(' · ')+' — serveurs de noms : '+(d.nameservers||[]).map(n=>n.ldhName).join(', '),`https://rdap.org/domain/${enc(q.domain)}`,'Les données du titulaire sont en général masquées (RGPD)'); }),
+ dom('DNS (Cloudflare DoH)',async function(q){
+   for(const t of ['A','AAAA','MX','NS','TXT']){ const d=await api(this.name,`https://cloudflare-dns.com/dns-query?name=${enc(q.domain)}&type=${t}`,{Accept:'application/dns-json'});
+     const a=(d.Answer||[]).map(x=>x.data); if(a.length) tech(this.name,'Enregistrement DNS '+t,`${q.domain} ${t}`,a.join(' | ').slice(0,300),`https://dns.google/resolve?name=${enc(q.domain)}&type=${t}`,'Réponse DNS publique'); } }),
+ dom('Certificats publics (crt.sh)',async function(q){
+   const d=await api(this.name,`https://crt.sh/?q=%25.${enc(q.domain)}&output=json`); const s=[...new Set(d.flatMap(c=>c.name_value.split('\n')))].sort();
+   if(s.length) tech(this.name,'Noms vus dans les certificats publics',s.length+' nom(s) de domaine',s.slice(0,40).join(', '),`https://crt.sh/?q=${enc(q.domain)}`,'Journaux de transparence des certificats'); }),
+ dom('Wayback Machine',async function(q){
+   const s=(await api(this.name,`https://archive.org/wayback/available?url=${enc(q.domain)}`)).archived_snapshots?.closest;
+   if(s) tech(this.name,'Archive web','Capture archivée','Capture du '+s.timestamp.slice(0,8),s.url,'Archive publique'); }),
+ ...['en','fr'].map(l=>dom(`Wikipedia (${l}) — pages liant le domaine`,async function(q){
+   const d=await api(this.name,`https://${l}.wikipedia.org/w/api.php?action=query&list=exturlusage&euquery=${enc(q.domain)}&eulimit=5&format=json&origin=*`);
+   for(const x of d.query?.exturlusage||[]) tech(this.name,'Article citant le site',x.title,x.url,`https://${l}.wikipedia.org/?curid=${x.pageid}`,'Lien externe cité'); }))
+);
+const cnt=m=>SOURCES.filter(s=>(s.mode||'person')===m).length;
+$('footer').textContent=`Données publiques uniquement · ${SOURCES.length} sources ouvertes (${cnt('person')} pour une personne, ${cnt('user')} pour un pseudo, ${cnt('domain')} pour un domaine). Un pseudo ou un nom identique ne prouve jamais une identité. Interdit de s'en servir pour harceler ou pister quelqu'un.`;
+
+/* ===== Fiche de synthèse : uniquement des données publiques retrouvées ===== */
+function fiche(q){
+  const R=S.results; let L;
+  if(S.mode==='person'){
+    const best=R.find(r=>r.kind==='wd'&&r.level==='ok')||R.find(r=>r.kind==='wd'&&exact(r.title,q)&&!/pays différent/.test(r.note||''));
+    L=[`Prénom : ${q.first}`,`Nom : ${q.last}`,
+      `Pays : ${(best&&best.ctry)||q.countryName||q.country||'non déterminé'}`,
+      `Ville : ${best&&best.birth?best.birth+' (lieu de naissance public, Wikidata)':'non disponible'}`,
+      'Adresse : non collectée (données privées volontairement exclues)',
+      'E-mail : non collecté (données privées volontairement exclues)','',
+      `Profil public le plus proche : ${best?best.title+' — '+(best.desc||''):'aucun'}`,
+      `Fiabilité : ${best&&best.level==='ok'?'corroboré par 2 sources, mais des homonymes restent possibles':'non vérifié — ce n\'est pas une identification'}`,
+      `${R.length} résultat(s) · ${S.stats.src} source(s) consultée(s)`];
+  } else if(S.mode==='user'){
+    const f=R.filter(r=>r.level!=='x'&&r.status!=='NON TESTÉ');
+    L=[`Pseudo : ${q.user}`,`Comptes publics trouvés : ${f.length}`,...f.slice(0,12).map(r=>' · '+r.source),'',
+      'Identité réelle : non établie (un même pseudo peut appartenir à des personnes différentes)','Adresse / e-mail : non collectés (données privées exclues)'];
+  } else {
+    L=[`Domaine : ${q.domain}`,`${R.length} donnée(s) technique(s) publique(s) trouvée(s)`,...R.slice(0,10).map(r=>' · '+r.type),'','Titulaire : généralement masqué (RGPD), non collecté'];
+  }
+  $('#fiche').textContent=L.join('\n'); $('#fichebox').hidden=false;
+}
+$('#copyf').onclick=()=>navigator.clipboard?.writeText($('#fiche').textContent);
+function corroborate(){
+  const wd=S.results.filter(r=>r.kind==='wd'), wp=S.results.filter(r=>r.kind==='wp');
+  let n=0;
+  for(const a of wd) for(const b of wp) if(a.key===b.key){ n++;
+    for(const r of [a,b]){ r.status='CORROBORÉ (Wikidata + Wikipedia)'; r.level='ok'; const t=r.el.querySelector('[data-st]'); t.textContent=r.status; t.className='tag ok'; } }
+  term(`CROSS-CHECK DONE: ${n} correspondance(s) entre sources`, n?'ok':'wn');
+}
+
+function setRunning(on){ $('#go').disabled=on; $('#stop').disabled=!on; $('#led').classList.toggle('on',on);
+  $('#status').textContent = on ? 'INVESTIGATION EN COURS…' : 'IDLE · sources publiques uniquement'; }
+
+async function investigate(f,l,c){
+  S.ctrl=new AbortController(); S.results=[]; S.stats={src:0,res:0,req:0,err:0}; S.t0=performance.now();
+  $('#fichebox').hidden=true; $('#term').innerHTML=''; $('#code').innerHTML=''; $('#results').innerHTML='<p class="empty">Recherche en cours…</p>';
+  setRunning(true); clearInterval(S.timer); S.timer=setInterval(paint,100);
+  const q=mkq(f,l,c); q.user=f; q.domain=f; q.mode=S.mode; S.q=q;
+  term('INITIALIZING SEARCH ENGINE…'); term(`MODE: ${S.mode.toUpperCase()} · TARGET: "${S.mode==='person'?q.full:f}"${c?' · COUNTRY: '+c:''}`);
+  code(`const query = { first: "${f}", last: "${l}", country: "${c||''}" };\nconst controller = new AbortController();\nconst signal = controller.signal;`);
+  let aborted=false;
+  try{
+    const LIST=SOURCES.filter(s=>(s.mode||'person')===S.mode); let i=0;
+    const worker=async()=>{ while(i<LIST.length){ const s=LIST[i++];
+      term(`CONNECTING TO ${s.name.toUpperCase()}…`); S.stats.src++; paint();
+      try{ await s.run(q); term(`SOURCE CHECKED: ${s.name}`,'ok'); }
+      catch(e){ if(e.name==='AbortError') throw e; } } };
+    await Promise.all(Array.from({length:6},worker));
+    corroborate(); fiche(q);
+  }catch(e){ if(e.name==='AbortError'){ aborted=true; term('SEARCH ABORTED BY OPERATOR','er'); code('controller.abort(); // arrêt demandé'); } else throw e; }
+  clearInterval(S.timer); paint(); setRunning(false);
+  if(!aborted){ term(`INVESTIGATION COMPLETE — ${S.stats.res} résultat(s), ${S.stats.err} erreur(s)`,'ok'); if(!S.stats.res) $('#results').innerHTML='<p class="empty">Aucun résultat public trouvé.</p>'; }
+  else if(!S.stats.res) $('#results').innerHTML='<p class="empty">Recherche interrompue.</p>';
+  saveHist(f,l,c);
+}
+
+/* Historique (localStorage, local au navigateur) */
+function loadHist(){ try{ return JSON.parse(localStorage.getItem('dragonou_hist')||'[]'); }catch{ return []; } }
+function saveHist(f,l,c){ try{ const h=loadHist().filter(x=>!(x.f===f&&x.l===l&&x.c===c));
+  h.unshift({f,l,c,m:S.mode,n:S.stats.res,ts:new Date().toLocaleString('fr-FR')}); localStorage.setItem('dragonou_hist',JSON.stringify(h.slice(0,20))); }catch{} renderHist(); }
+function renderHist(){ const h=loadHist(), box=$('#history'); box.innerHTML=h.length?'':'<p class="empty">Aucune recherche.</p>';
+  h.forEach(x=>{ const b=document.createElement('button'); b.innerHTML=`${x.m&&x.m!=='person'?'['+esc(x.m)+'] ':''}${esc(x.f)} ${esc(x.l)}${x.c?' · '+esc(x.c):''}<small>${esc(x.ts)} — ${x.n} résultat(s)</small>`;
+    b.onclick=()=>{ setMode(x.m||'person'); fillInputs(x); investigate(x.f,x.l,x.c); }; box.append(b); }); }
+
+$('#form').addEventListener('submit',e=>{ e.preventDefault();
+  if(S.mode==='user'){ const u=$('#uname').value.trim().replace(/^@/,''); if(!/^[\w.\-]{2,40}$/.test(u)) return term('PSEUDO INVALIDE : 2 à 40 caractères (lettres, chiffres, . _ -)','er'); investigate(u,'',''); }
+  else if(S.mode==='domain'){ const d=$('#dom').value.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,''); if(!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d)) return term('DOMAINE INVALIDE (ex : exemple.fr)','er'); investigate(d,'',''); }
+  else investigate($('#first').value.trim(),$('#last').value.trim(),$('#country').value.trim()); });
+$('#stop').onclick=()=>S.ctrl?.abort();
+$('#clear').onclick=()=>{ try{localStorage.removeItem('dragonou_hist')}catch{} renderHist(); };
+S.mode='person';
+function setMode(m){ S.mode=m; $('#mode').value=m;
+  $('#first').hidden=$('#last').hidden=$('#country').hidden=m!=='person'; $('#first').required=$('#last').required=m==='person';
+  $('#uname').hidden=m!=='user'; $('#uname').required=m==='user'; $('#dom').hidden=m!=='domain'; $('#dom').required=m==='domain'; }
+function fillInputs(x){ if(S.mode==='person'){ $('#first').value=x.f; $('#last').value=x.l; $('#country').value=x.c; } else if(S.mode==='user') $('#uname').value=x.f; else $('#dom').value=x.f; }
+$('#mode').onchange=e=>setMode(e.target.value); setMode('person');
+renderHist(); term('SYSTEM READY. EN ATTENTE D\'UNE INVESTIGATION.');
+
+</script>
+</body>
+</html>
